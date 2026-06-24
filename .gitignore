@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# Virtual environment
+venv/
+.venv/
+env/
+ENV/
+
+# Environment / secrets — NEVER commit
+config/.env
+.env
+*.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+Thumbs.db
+ehthumbs.db
+
+# Pytest & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Generated videos — too large for git
+outputs/
+*.mp4
+*.mov
+*.avi
+*.webm
+
+# Logs
+*.log
+logs/
+
+# Node (if you add any JS tooling later)
+node_modules/
+npm-debug.log*

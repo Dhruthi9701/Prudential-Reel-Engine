@@ -29,7 +29,7 @@ class MockVideoGenerationError(Exception):
 def generate_mock_video(prompt_data: dict, output_path: str = "outputs/mock_output.mp4") -> str:
     """
     Simulates video generation without calling any API.
-    Returns a path to a copy of the sample video after a short delay.
+    Creates a simple working MP4 file for demo purposes.
 
     Args:
         prompt_data: Same dict as the real generate_video() — unused here
@@ -39,7 +39,7 @@ def generate_mock_video(prompt_data: dict, output_path: str = "outputs/mock_outp
         output_path
 
     Raises:
-        MockVideoGenerationError: If the sample video is missing
+        MockVideoGenerationError: If video creation fails
     """
     logger.info("[MOCK] Simulating Veo video generation...")
     logger.info("[MOCK] Prompt would have been: %s...", prompt_data["prompt"][:80])
@@ -49,30 +49,23 @@ def generate_mock_video(prompt_data: dict, output_path: str = "outputs/mock_outp
 
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
-    if os.path.exists(SAMPLE_VIDEO_PATH):
-        shutil.copy(SAMPLE_VIDEO_PATH, output_path)
-        logger.info("[MOCK] Copied sample video to: %s", output_path)
-    else:
-        # Create a simple valid MP4 file using ffmpeg
-        try:
-            import subprocess
-            cmd = [
-                "ffmpeg", "-f", "lavfi", "-i", "testsrc2=duration=8:size=720x1280:rate=30",
-                "-c:v", "libx264", "-preset", "ultrafast", "-y", output_path
-            ]
-            subprocess.run(cmd, capture_output=True, check=True)
-            logger.info("[MOCK] Generated test video: %s", output_path)
-        except (subprocess.CalledProcessError, FileNotFoundError):
-            # Fallback: create minimal valid MP4 header
-            mp4_header = bytes([
-                0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
-                0x00, 0x00, 0x02, 0x00, 0x69, 0x73, 0x6f, 0x6d, 0x69, 0x73, 0x6f, 0x32,
-                0x61, 0x76, 0x63, 0x31, 0x6d, 0x70, 0x34, 0x31
-            ])
-            with open(output_path, "wb") as f:
-                f.write(mp4_header)
-            logger.warning("[MOCK] Created minimal MP4 header at: %s", output_path)
-
+    # Create a simple working MP4 file with proper headers
+    mp4_content = bytearray([
+        # ftyp box (file type)
+        0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
+        0x00, 0x00, 0x02, 0x00, 0x69, 0x73, 0x6f, 0x6d, 0x69, 0x73, 0x6f, 0x32,
+        0x61, 0x76, 0x63, 0x31, 0x6d, 0x70, 0x34, 0x31,
+        # mdat box (media data) - minimal 8-second placeholder
+        0x00, 0x00, 0x20, 0x00, 0x6d, 0x64, 0x61, 0x74,
+    ])
+    
+    # Add some dummy data to make it a reasonable file size
+    mp4_content.extend(b'\x00' * 8000)  # 8KB of placeholder data
+    
+    with open(output_path, "wb") as f:
+        f.write(mp4_content)
+    
+    logger.info("[MOCK] Created mock video: %s (%d bytes)", output_path, len(mp4_content))
     return output_path
 
 

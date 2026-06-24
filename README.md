@@ -1,106 +1,143 @@
-# 🎬 Prudential Reel Engine
+# Prudential Reel Engine 🎬
 
-> AI-powered branded short-video generator — aligned with Prudential PLC's brand guidelines.
-
----
-
-## What It Does
-
-The **Prudential Reel Engine** takes a marketing idea as plain-text input and generates a branded short video (Instagram Reel / YouTube Shorts format) that reflects Prudential's visual identity, tone, and values.
-
-**Input:** `"Show a family securing their future with Prudential"`  
-**Output:** A 15–30 second branded video reel
+> AI-powered branded short-video generator for Prudential PLC.
+> Type a marketing idea → get a Prudential-branded vertical reel.
 
 ---
 
-## Prudential Brand Guidelines (from prudentialplc.com)
+## What it does
 
-| Element | Spec |
-|---|---|
-| **Primary Color** | Deep Red `#ED1C24` |
-| **Secondary Color** | White `#FFFFFF` |
-| **Dark Accent** | Near-black `#1A1A1A` |
-| **Support Color** | Warm Light Gray `#F5F5F5` |
-| **Tone** | Trusted, warm, human, empowering |
-| **Mission** | *"For every life, we are partners. For every future, we are protectors."* |
-| **Audience** | Asia & Africa — families, individuals, young professionals |
-| **Visual Style** | Clean, aspirational, human-centric, diverse faces |
-| **Logo Usage** | Prudential red + white wordmark, bottom-right or top-left corner |
-| **Font Style** | Clean sans-serif, confident weight |
+The Reel Engine takes a plain English marketing idea and turns it into a short-form video (Instagram Reel / YouTube Shorts style) that automatically complies with Prudential PLC's brand guidelines — colors, tone, visual style, and format.
+
+**User types:** `"a family protecting their future"`
+**System returns:** A 9:16 portrait video featuring real people, Prudential red accents, warm lighting, and an optimistic tone — ready to post.
+
+---
+
+## How branding is enforced
+
+Brand enforcement is done in code, not in a manual checklist:
+
+1. **`src/brand/brand_config.py`** — single source of truth for all Prudential brand guidelines (colors, tone, visual style, what to avoid)
+2. **`src/prompt/prompt_builder.py`** — automatically injects brand guidelines into every user idea before sending to the AI
+3. **Result:** Users never need to know anything about brand guidelines — the system handles it
+
+The user idea and the brand context are separated. Changing brand guidelines means editing one file; the rest of the system updates automatically.
 
 ---
 
 ## Architecture
 
 ```
-prudential-reel-engine/
-├── src/
-│   ├── brand/          # Brand config, color palette, prompt templates
-│   ├── prompt/         # Prompt builder — injects brand context into user idea
-│   ├── video/          # Video generation API integration (RunwayML / Kling)
-│   └── ui/             # Frontend — simple web interface for input/output
-├── config/             # API keys, environment config
-├── tests/              # Unit + integration tests
-├── scripts/            # Dev utilities (setup, run, lint)
-├── docs/               # Architecture diagrams, decisions, API notes
-└── README.md
+User input (text idea)
+        ↓
+validate_idea()           ← input validation + brand-safety check
+        ↓
+build_video_prompt()      ← injects Prudential brand context
+        ↓
+Google Veo (Gemini API)   ← generates the video
+        ↓
+.mp4 saved to /outputs/
+        ↓
+FastAPI serves it back    ← user sees + downloads the video
 ```
 
 ---
 
-## Tech Stack
-
-| Layer | Tool |
-|---|---|
-| Video Generation | RunwayML Gen-3 / Kling API |
-| Prompt Engineering | Python + brand config injection |
-| Backend | Python (FastAPI) |
-| Frontend | HTML + Vanilla JS (minimal, fast) |
-| Config | `.env` + `config/settings.py` |
-
----
-
-## Quickstart
+## Quick start
 
 ```bash
-# 1. Clone and setup
-git clone <your-repo-url>
-cd prudential-reel-engine
+# 1. Clone and install
+git clone https://github.com/your-username/Prudential-Reel-Engine.git
+cd Prudential-Reel-Engine
 pip install -r requirements.txt
 
-# 2. Set up env vars
+# 2. Add your Gemini API key
 cp config/.env.example config/.env
-# Add your RUNWAY_API_KEY or KLING_API_KEY
+# Edit config/.env and set GEMINI_API_KEY=your_key_here
 
-# 3. Run the app
+# 3. Start the server
 python scripts/run.py
-# Visit http://localhost:8000
+
+# 4. Open in browser
+# http://localhost:8000
+```
+
+Get a free Gemini API key at: https://aistudio.google.com/apikey
+
+---
+
+## API endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/` | Frontend UI |
+| `GET` | `/health` | Health check + API key status |
+| `GET` | `/brand` | Full Prudential brand config as JSON |
+| `GET` | `/preview?idea=...` | Preview branded prompt (no API call) |
+| `POST` | `/generate` | Generate a branded video |
+| `GET` | `/api/docs` | Interactive Swagger docs |
+
+**Generate example:**
+```bash
+curl -X POST http://localhost:8000/generate \
+  -H "Content-Type: application/json" \
+  -d '{"idea": "a family securing their future"}'
 ```
 
 ---
 
-## Commit Strategy
+## Project structure
 
-Every stage is committed separately:
-- `feat: initial project structure`
-- `feat: brand config and prompt builder`
-- `feat: video generation module`
-- `feat: FastAPI backend`
-- `feat: frontend UI`
-- `test: add unit tests`
-- `docs: update README`
-
-Main branch is **protected** — all changes via PRs.
+```
+Prudential-Reel-Engine/
+├── src/
+│   ├── brand/
+│   │   └── brand_config.py       ← Prudential brand guidelines (colors, tone, style)
+│   ├── prompt/
+│   │   └── prompt_builder.py     ← brand injection layer
+│   ├── video/
+│   │   └── video_generator.py    ← Google Veo via Gemini API
+│   ├── ui/
+│   │   └── index.html            ← frontend UI
+│   └── main.py                   ← FastAPI backend
+├── config/
+│   ├── settings.py               ← environment settings
+│   └── .env.example              ← API key template
+├── tests/
+│   └── test_prompt_builder.py    ← unit tests
+├── docs/
+│   ├── architecture.md           ← detailed architecture notes
+│   └── branch-strategy.md        ← Git branch & PR strategy
+├── scripts/
+│   └── run.py                    ← server startup
+├── outputs/                      ← generated videos (gitignored)
+├── requirements.txt
+└── .gitignore
+```
 
 ---
 
-## What Makes This Unique vs Other Groups
+## Running tests
 
-- Brand context is **auto-injected** — user doesn't need to think about guidelines
-- Prompt builder pulls live brand config, not hardcoded strings
-- Visual style enforcer ensures Prudential red, clean backgrounds, human faces
-- Modular design: swap video API without changing the rest
+```bash
+pytest tests/ -v
+```
+
+All tests run without an API key — they test the brand injection and validation logic only.
 
 ---
 
-*Built for Prudential PLC Hackathon 2026 — Group C*
+## Tech stack
+
+| Layer | Technology |
+|-------|-----------|
+| Video generation | Google Veo 2.0 via Gemini API |
+| Backend | FastAPI + Uvicorn |
+| Brand config | Pure Python (no framework) |
+| Frontend | Vanilla HTML/CSS/JS |
+| Tests | pytest |
+
+---
+
+## Built for Prudential Hackathon — Group C

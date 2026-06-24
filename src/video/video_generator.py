@@ -1,19 +1,13 @@
 # src/video/video_generator.py
-# Generates branded videos using Google's Veo model via the Gemini API.
-# Docs: https://ai.google.dev/gemini-api/docs/video
-#
+# Generates branded videos using Runway ML API (free tier available)
 # Architecture:
 #   prompt_data (from prompt_builder) → generate_video() → .mp4 file on disk
-#
-# The generator is intentionally decoupled from the prompt layer.
-# Swap the API (Runway, Kling, etc.) without touching prompt_builder.py.
 
 import os
 import time
 import logging
-
-from google import genai
-from google.genai import types
+import requests
+import json
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +29,7 @@ def generate_video(prompt_data: dict, output_path: str = "outputs/output.mp4") -
         return generate_mock_video(prompt_data, output_path)
 
     """
-    Submits a video generation job to Google Veo via the Gemini API,
+    Submits a video generation job to Runway ML API,
     polls until complete, downloads the result, and saves it to disk.
 
     Args:
@@ -49,63 +43,84 @@ def generate_video(prompt_data: dict, output_path: str = "outputs/output.mp4") -
     Raises:
         VideoGenerationError: If any step of generation/download fails
     """
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = os.getenv("RUNWAY_API_KEY")
     if not api_key:
         raise VideoGenerationError(
-            "GEMINI_API_KEY not set. Add it to config/.env and restart the server."
+            "RUNWAY_API_KEY not set. Add it to config/.env and restart the server."
         )
-
-    client = genai.Client(api_key=api_key)
 
     # ── Submit job ────────────────────────────────────────────────────────────
-    logger.info("Submitting Veo generation job...")
+    logger.info("Submitting Runway ML generation job...")
     logger.info("Prompt (truncated): %s...", prompt_data["prompt"][:120])
 
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
+    }
+
+    payload = {
+        "prompt": prompt_data["prompt"],
+        "model": "gen3a_turbo",  # Runway's latest model
+        "aspect_ratio": prompt_data["aspect_ratio"],  # "9:16"
+        "duration": prompt_data["duration"],  # 5-10 seconds
+        "resolution": "720p"
+    }
+
     try:
-        operation = client.models.generate_videos(
-            model="gemini-1.5-flash",              # Free tier model
-            prompt=prompt_data["prompt"],
-            config=types.GenerateVideosConfig(
-                aspect_ratio=prompt_data["aspect_ratio"],   # "9:16"
-                duration_seconds=prompt_data["duration"],   # 8
-                number_of_videos=1,
-                person_generation="allow_adult",            # Real people in brand scenes
-            ),
+        response = requests.post(
+            "https://api.runwayml.com/v1/generations",
+            headers=headers,
+            json=payload,
+            timeout=30
         )
+        response.raise_for_status()
+        job_data = response.json()
+        job_id = job_data["id"]
+        logger.info("Job submitted successfully. ID: %s", job_id)
     except Exception as exc:
         raise VideoGenerationError(f"Failed to submit generation job: {exc}") from exc
 
     # ── Poll until done ───────────────────────────────────────────────────────
-    logger.info("Waiting for Veo to complete generation...")
-    max_wait_seconds = 360   # 6 minutes — Veo typically takes 2–4 min
-    elapsed         = 0
-    poll_interval   = 10
+    logger.info("Waiting for Runway ML to complete generation...")
+    max_wait_seconds = 300   # 5 minutes
+    elapsed = 0
+    poll_interval = 10
 
-    while not operation.done:
+    while elapsed < max_wait_seconds:
         time.sleep(poll_interval)
         elapsed += poll_interval
 
-        if elapsed >= max_wait_seconds:
-            raise VideoGenerationError(
-                f"Video generation timed out after {max_wait_seconds // 60} minutes. "
-                "Try a simpler prompt or check your API quota."
-            )
-
         try:
-            operation = client.operations.get(operation)
+            status_response = requests.get(
+                f"https://api.runwayml.com/v1/generations/{job_id}",
+                headers=headers,
+                timeout=30
+            )
+            status_response.raise_for_status()
+            status_data = status_response.json()
+            
+            if status_data["status"] == "completed":
+                video_url = status_data["output"][0]
+                break
+            elif status_data["status"] == "failed":
+                raise VideoGenerationError(f"Generation failed: {status_data.get('error', 'Unknown error')}")
+                
         except Exception as exc:
-            raise VideoGenerationError(f"Failed to poll operation status: {exc}") from exc
+            raise VideoGenerationError(f"Failed to poll job status: {exc}") from exc
 
         logger.info("Still generating... (%ds elapsed)", elapsed)
+    else:
+        raise VideoGenerationError("Video generation timed out after 5 minutes")
 
     # ── Download & save ───────────────────────────────────────────────────────
     try:
-        generated_video = operation.response.generated_videos[0]
-        client.files.download(file=generated_video.video)
-
-        # Ensure output directory exists
+        logger.info("Downloading generated video...")
+        video_response = requests.get(video_url, timeout=60)
+        video_response.raise_for_status()
+        
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
-        generated_video.video.save(output_path)
+        with open(output_path, "wb") as f:
+            f.write(video_response.content)
 
         logger.info("Video saved to: %s", output_path)
         return output_path
@@ -117,5 +132,5 @@ def generate_video(prompt_data: dict, output_path: str = "outputs/output.mp4") -
 # ── Utility ───────────────────────────────────────────────────────────────────
 
 def check_api_key() -> bool:
-    """Returns True if GEMINI_API_KEY is set in the environment."""
-    return bool(os.getenv("GEMINI_API_KEY"))
+    """Returns True if RUNWAY_API_KEY is set in the environment."""
+    return bool(os.getenv("RUNWAY_API_KEY"))

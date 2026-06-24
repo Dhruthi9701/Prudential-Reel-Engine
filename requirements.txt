@@ -6,3 +6,5 @@ pydantic==2.9.2
 pydantic-settings==2.5.2
 google-genai>=0.8.0
 pytest==8.3.3
+runwayml
+moviepy

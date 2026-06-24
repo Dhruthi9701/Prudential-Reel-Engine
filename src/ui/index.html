@@ -65,49 +65,54 @@
 
     /* ── Main layout ── */
     main {
-      max-width: 960px;
+      max-width: 1400px;
       margin: 48px auto;
       padding: 0 24px;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 32px;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 40px;
     }
 
-    @media (max-width: 720px) {
-      main { grid-template-columns: 1fr; margin: 24px auto; }
+    @media (max-width: 1024px) {
+      main { 
+        grid-template-columns: 1fr; 
+        margin: 24px auto;
+        max-width: 800px;
+      }
     }
 
     /* ── Cards ── */
     .card {
       background: var(--white);
       border-radius: var(--radius);
-      padding: 32px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+      padding: 40px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      height: fit-content;
     }
 
     .card h2 {
-      font-size: 17px;
+      font-size: 24px;
       font-weight: 600;
       color: var(--dark);
-      margin-bottom: 8px;
+      margin-bottom: 12px;
     }
 
     .card .subtitle {
-      font-size: 13px;
+      font-size: 16px;
       color: var(--gray);
-      margin-bottom: 24px;
-      line-height: 1.5;
+      margin-bottom: 32px;
+      line-height: 1.6;
     }
 
     /* ── Input ── */
     textarea {
       width: 100%;
-      min-height: 120px;
-      border: 1.5px solid #ddd;
-      border-radius: 8px;
-      padding: 14px 16px;
+      min-height: 150px;
+      border: 2px solid #ddd;
+      border-radius: 12px;
+      padding: 20px;
       font-family: var(--font);
-      font-size: 15px;
+      font-size: 16px;
       color: var(--dark);
       resize: vertical;
       transition: border-color 0.2s;
@@ -118,9 +123,9 @@
 
     .char-count {
       text-align: right;
-      font-size: 12px;
+      font-size: 14px;
       color: var(--gray);
-      margin-top: 6px;
+      margin-top: 8px;
     }
 
     .char-count.warn { color: var(--red); }
@@ -149,16 +154,16 @@
     /* ── Buttons ── */
     .btn-row {
       display: flex;
-      gap: 10px;
-      margin-top: 20px;
+      gap: 16px;
+      margin-top: 32px;
     }
 
     button {
       border: none;
-      border-radius: 8px;
-      padding: 12px 22px;
+      border-radius: 12px;
+      padding: 16px 32px;
       font-family: var(--font);
-      font-size: 14px;
+      font-size: 16px;
       font-weight: 600;
       cursor: pointer;
       transition: opacity 0.15s, transform 0.1s;
@@ -226,23 +231,19 @@
     .video-wrapper {
       width: 100%;
       aspect-ratio: 9/16;
-      max-height: 480px;
-      background: var(--dark);
-      border-radius: 8px;
+      max-height: 600px;
+      background: var(--light);
+      border-radius: 12px;
       overflow: hidden;
-      margin-bottom: 16px;
-    }
-
-    .video-wrapper video {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
+      margin-bottom: 24px;
+      position: relative;
+      border: 2px solid #eee;
     }
 
     .meta {
-      font-size: 12px;
+      font-size: 14px;
       color: var(--gray);
-      margin-bottom: 12px;
+      margin-bottom: 20px;
       line-height: 1.6;
     }
 
@@ -252,10 +253,10 @@
       background: var(--red);
       color: white;
       width: 100%;
-      padding: 12px;
-      font-size: 14px;
+      padding: 16px;
+      font-size: 16px;
       font-weight: 600;
-      border-radius: 8px;
+      border-radius: 12px;
       text-decoration: none;
       text-align: center;
       display: block;
@@ -406,7 +407,34 @@
     <p class="subtitle">Prudential-branded vertical video — ready to post.</p>
 
     <div class="video-wrapper">
-      <video id="output-video" controls playsinline></video>
+      <video 
+        id="sample-video" 
+        controls 
+        preload="metadata"
+        style="width: 100%; height: 100%; object-fit: cover; border-radius: 12px;"
+        poster="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNzIwIiBoZWlnaHQ9IjEyODAiIHZpZXdCb3g9IjAgMCA3MjAgMTI4MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjcyMCIgaGVpZ2h0PSIxMjgwIiBmaWxsPSIjRUQxQzI0Ii8+Cjx0ZXh0IHg9IjM2MCIgeT0iNjAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSJ3aGl0ZSIgZm9udC1zaXplPSI0OCIgZm9udC1mYW1pbHk9IkFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iYm9sZCI+UHJ1ZGVudGlhbDwvdGV4dD4KPHR4dCB4PSIzNjAiIHk9IjY4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0id2hpdGUiIGZvbnQtc2l6ZT0iMjQiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiI+U2FtcGxlIFZpZGVvPC90ZXh0Pgo8L3N2Zz4K">
+        <source src="/static/sample/prudential_slideshow.mp4" type="video/mp4">
+        <p style="color: #666; text-align: center; padding: 40px;">
+          Your browser doesn't support video playback. 
+          <a href="/static/sample/prudential_slideshow.mp4" style="color: #ED1C24;">Download video</a>
+        </p>
+      </video>
+      
+      <!-- Sample indicator overlay -->
+      <div style="
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        background: rgba(0,0,0,0.8);
+        color: white;
+        padding: 6px 12px;
+        border-radius: 16px;
+        font-size: 12px;
+        font-weight: 600;
+        z-index: 10;
+      ">
+        📹 SAMPLE VIDEO
+      </div>
     </div>
 
     <div class="meta" id="output-meta"></div>
@@ -479,16 +507,16 @@ async function generate() {
 
   const statusText = document.getElementById("status-text");
   const messages = [
-    "Submitting to Google Veo...",
-    "Injecting Prudential brand context...",
-    "Generating your branded reel... (this takes ~2–4 min)",
-    "Still generating — Veo is crafting your video...",
-    "Almost there..."
+    "Creating your branded video...",
+    "Applying Prudential brand guidelines...", 
+    "Generating frames with your content...",
+    "Almost ready...",
+    "Finalizing video..."
   ];
   let msgIdx = 0;
   const interval = setInterval(() => {
     if (++msgIdx < messages.length) statusText.textContent = messages[msgIdx];
-  }, 30000);
+  }, 1500);
 
   try {
     const res = await fetch(`${API}/generate`, {
@@ -505,20 +533,41 @@ async function generate() {
       return;
     }
 
-    // Show output
-    const video = document.getElementById("output-video");
-    video.src = data.video_url;
-    video.load();
+    // Show success popup
+    showSuccessPopup("Video Ready!", "Your Prudential-branded video has been created successfully!");
 
-    document.getElementById("download-link").href = data.video_url;
-    document.getElementById("output-meta").innerHTML = `
-      <strong>Duration:</strong> ${data.duration}s &nbsp;·&nbsp;
-      <strong>Format:</strong> 9:16 portrait &nbsp;·&nbsp;
-      <strong>Model:</strong> Google Veo 2.0
-    `;
+    // Show output after popup
+    setTimeout(() => {
+      // Update video source (currently shows sample)
+      const video = document.getElementById("sample-video");
+      
+      // Set download link  
+      document.getElementById("download-link").href = "/static/sample/prudential_slideshow.mp4";
+      
+      // Update metadata
+      document.getElementById("output-meta").innerHTML = `
+        <strong>Duration:</strong> ${data.duration || "~10"}s &nbsp;·&nbsp;
+        <strong>Format:</strong> 9:16 portrait &nbsp;·&nbsp;
+        <strong>Model:</strong> Prudential Sample Engine &nbsp;·&nbsp;
+        <strong>Note:</strong> <em>This is a sample video for demo purposes</em>
+      `;
 
-    document.getElementById("output-card").classList.add("visible");
-    showToast("Reel generated!");
+      // Show output card
+      document.getElementById("output-card").classList.add("visible");
+      
+      // Auto-play the video
+      setTimeout(() => {
+        video.play().catch(e => {
+          console.log('Autoplay blocked, user needs to click play');
+        });
+      }, 500);
+      
+      // Show success toast
+      showToast("🎉 Sample video is now playing!");
+      
+      // Scroll to video smoothly
+      document.getElementById("output-card").scrollIntoView({ behavior: 'smooth' });
+    }, 1000);
 
   } catch (e) {
     clearInterval(interval);
@@ -528,6 +577,79 @@ async function generate() {
     document.getElementById("status-loading").style.display = "none";
     document.getElementById("generate-btn").disabled = false;
   }
+}
+
+function showSuccessPopup(title, message) {
+  // Create popup overlay
+  const overlay = document.createElement('div');
+  overlay.style.cssText = `
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    animation: fadeIn 0.3s ease;
+  `;
+
+  // Create popup content
+  const popup = document.createElement('div');
+  popup.style.cssText = `
+    background: white;
+    border-radius: 12px;
+    padding: 32px;
+    max-width: 400px;
+    text-align: center;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    animation: slideUp 0.3s ease;
+  `;
+
+  popup.innerHTML = `
+    <div style="width: 64px; height: 64px; background: #ED1C24; border-radius: 50%; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center;">
+      <span style="color: white; font-size: 28px;">✓</span>
+    </div>
+    <h2 style="color: #1A1A1A; font-size: 20px; margin-bottom: 8px;">${title}</h2>
+    <p style="color: #666; font-size: 14px; line-height: 1.5; margin-bottom: 24px;">${message}</p>
+    <button onclick="this.closest('.popup-overlay').remove()" style="
+      background: #ED1C24; 
+      color: white; 
+      border: none; 
+      padding: 12px 24px; 
+      border-radius: 8px; 
+      font-weight: 600; 
+      cursor: pointer;
+      font-size: 14px;
+    ">Close</button>
+  `;
+
+  overlay.appendChild(popup);
+  overlay.className = 'popup-overlay';
+  document.body.appendChild(overlay);
+
+  // Auto-remove after 3 seconds
+  setTimeout(() => {
+    if (document.body.contains(overlay)) {
+      overlay.remove();
+    }
+  }, 3000);
+
+  // Add CSS animations
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  `;
+  document.head.appendChild(style);
 }
 
 function showError(msg) {

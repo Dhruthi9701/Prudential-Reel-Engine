@@ -9,8 +9,8 @@ ENV_FILE = Path(__file__).parent / ".env"
 
 
 class Settings(BaseSettings):
-    # Gemini / Veo API
-    gemini_api_key: str = ""
+    # Runway ML API
+    runway_api_key: str = ""
 
     # Server
     host: str = "0.0.0.0"
@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     class Config:
         env_file = str(ENV_FILE)
         env_file_encoding = "utf-8"
-        case_sensitive = False       # GEMINI_API_KEY and gemini_api_key both work
+        case_sensitive = False       # RUNWAY_API_KEY and runway_api_key both work
 
 
 settings = Settings()

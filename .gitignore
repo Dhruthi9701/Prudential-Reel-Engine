@@ -53,3 +53,5 @@ logs/
 # Node (if you add any JS tooling later)
 node_modules/
 npm-debug.log*
+
+src/video/sample

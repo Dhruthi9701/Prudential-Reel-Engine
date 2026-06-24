@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Prudential Reel Engine</title>
+  <style>
+    /* ── Prudential brand tokens ── */
+    :root {
+      --red:      #ED1C24;
+      --red-dark: #C0161C;
+      --dark:     #1A1A1A;
+      --gray:     #666666;
+      --light:    #F5F5F5;
+      --white:    #FFFFFF;
+      --radius:   12px;
+      --font:     'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--light);
+      color: var(--dark);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--white);
+      border-bottom: 3px solid var(--red);
+      padding: 0 40px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      height: 68px;
+    }
+
+    .logo-mark {
+      width: 36px;
+      height: 36px;
+      background: var(--red);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--dark);
+    }
+
+    header span {
+      font-size: 13px;
+      color: var(--gray);
+      margin-left: 4px;
+    }
+
+    /* ── Main layout ── */
+    main {
+      max-width: 960px;
+      margin: 48px auto;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+    }
+
+    @media (max-width: 720px) {
+      main { grid-template-columns: 1fr; margin: 24px auto; }
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 32px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+    }
+
+    .card h2 {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--dark);
+      margin-bottom: 8px;
+    }
+
+    .card .subtitle {
+      font-size: 13px;
+      color: var(--gray);
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+
+    /* ── Input ── */
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-family: var(--font);
+      font-size: 15px;
+      color: var(--dark);
+      resize: vertical;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    textarea:focus { border-color: var(--red); }
+
+    .char-count {
+      text-align: right;
+      font-size: 12px;
+      color: var(--gray);
+      margin-top: 6px;
+    }
+
+    .char-count.warn { color: var(--red); }
+
+    /* ── Example chips ── */
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 16px 0;
+    }
+
+    .chip {
+      background: #FFF0F0;
+      color: var(--red-dark);
+      border: 1px solid #FFC8C8;
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .chip:hover { background: #FFD8D8; }
+
+    /* ── Buttons ── */
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 12px 22px;
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--red);
+      color: white;
+      flex: 1;
+    }
+
+    .btn-primary:hover:not(:disabled) { background: var(--red-dark); }
+
+    .btn-secondary {
+      background: var(--light);
+      color: var(--dark);
+    }
+
+    .btn-secondary:hover:not(:disabled) { background: #e8e8e8; }
+
+    /* ── Status / progress ── */
+    #status-area {
+      margin-top: 20px;
+      min-height: 40px;
+    }
+
+    .status-idle { display: none; }
+
+    .status-loading {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--gray);
+      font-size: 14px;
+    }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid #ddd;
+      border-top-color: var(--red);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .status-error {
+      background: #FFF0F0;
+      border: 1px solid #FFC8C8;
+      border-radius: 8px;
+      padding: 12px 16px;
+      color: #C0161C;
+      font-size: 14px;
+    }
+
+    /* ── Output card ── */
+    #output-card { display: none; }
+
+    #output-card.visible { display: block; }
+
+    .video-wrapper {
+      width: 100%;
+      aspect-ratio: 9/16;
+      max-height: 480px;
+      background: var(--dark);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .video-wrapper video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .meta {
+      font-size: 12px;
+      color: var(--gray);
+      margin-bottom: 12px;
+      line-height: 1.6;
+    }
+
+    .meta strong { color: var(--dark); }
+
+    .btn-download {
+      background: var(--red);
+      color: white;
+      width: 100%;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 8px;
+      text-decoration: none;
+      text-align: center;
+      display: block;
+    }
+
+    .btn-download:hover { background: var(--red-dark); }
+
+    /* ── Brand info panel ── */
+    .brand-panel {
+      background: var(--light);
+      border-radius: 8px;
+      padding: 18px;
+      margin-top: 20px;
+    }
+
+    .brand-panel h3 {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gray);
+      margin-bottom: 10px;
+    }
+
+    .color-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .color-row span { font-size: 12px; color: var(--gray); }
+
+    /* ── Prompt preview ── */
+    #preview-box {
+      display: none;
+      background: #f9f9f9;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 12px;
+      color: var(--gray);
+      line-height: 1.6;
+      margin-top: 16px;
+      word-break: break-word;
+    }
+
+    #preview-box.visible { display: block; }
+
+    #preview-box strong { color: var(--dark); font-size: 11px; display: block; margin-bottom: 4px; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--dark);
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">P</div>
+  <h1>Reel Engine <span>by Prudential</span></h1>
+</header>
+
+<main>
+  <!-- ── Input card ── -->
+  <div class="card">
+    <h2>Create a branded reel</h2>
+    <p class="subtitle">Type a marketing idea. The engine automatically applies Prudential's brand guidelines and generates a short vertical video.</p>
+
+    <textarea
+      id="idea-input"
+      placeholder="e.g. a family protecting their future together..."
+      maxlength="400"
+      oninput="onIdeaInput()"
+    ></textarea>
+    <div class="char-count" id="char-count">0 / 400</div>
+
+    <p style="font-size:12px;color:var(--gray);margin:12px 0 6px;">Try an example:</p>
+    <div class="examples">
+      <span class="chip" onclick="setIdea(this)">A family securing their future</span>
+      <span class="chip" onclick="setIdea(this)">Young professional planning retirement</span>
+      <span class="chip" onclick="setIdea(this)">Parents protecting their children's dreams</span>
+      <span class="chip" onclick="setIdea(this)">Community health and wellness day</span>
+    </div>
+
+    <div id="preview-box">
+      <strong>Branded prompt that will be sent to AI:</strong>
+      <span id="preview-text"></span>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="previewPrompt()">Preview prompt</button>
+      <button class="btn-primary" id="generate-btn" onclick="generate()" disabled>Generate reel</button>
+    </div>
+
+    <div id="status-area">
+      <div id="status-loading" class="status-loading" style="display:none">
+        <div class="spinner"></div>
+        <span id="status-text">Submitting to Veo...</span>
+      </div>
+      <div id="status-error" class="status-error" style="display:none"></div>
+    </div>
+
+    <!-- Brand info -->
+    <div class="brand-panel">
+      <h3>Brand guidelines applied automatically</h3>
+      <div class="color-row">
+        <div class="swatch" style="background:#ED1C24"></div>
+        <span>Prudential Red #ED1C24 — primary accent</span>
+      </div>
+      <div class="color-row">
+        <div class="swatch" style="background:#FFFFFF;border:1px solid #ddd"></div>
+        <span>White — clean backgrounds</span>
+      </div>
+      <div class="color-row">
+        <div class="swatch" style="background:#1A1A1A"></div>
+        <span>Dark — typography</span>
+      </div>
+      <p style="font-size:12px;color:var(--gray);margin-top:10px;line-height:1.5">
+        Tone: warm, trustworthy, empowering. Style: real people, aspirational lifestyle, 9:16 portrait.
+      </p>
+    </div>
+  </div>
+
+  <!-- ── Output card ── -->
+  <div class="card" id="output-card">
+    <h2>Your reel</h2>
+    <p class="subtitle">Prudential-branded vertical video — ready to post.</p>
+
+    <div class="video-wrapper">
+      <video id="output-video" controls playsinline></video>
+    </div>
+
+    <div class="meta" id="output-meta"></div>
+
+    <a id="download-link" class="btn-download" href="#" download="prudential-reel.mp4">
+      ↓ Download reel
+    </a>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const API = "";   // same origin — no prefix needed
+
+let generating = false;
+
+function onIdeaInput() {
+  const val = document.getElementById("idea-input").value;
+  const len = val.trim().length;
+
+  // Update char count
+  const cc = document.getElementById("char-count");
+  cc.textContent = `${val.length} / 400`;
+  cc.classList.toggle("warn", val.length > 350);
+
+  // Enable/disable generate button
+  document.getElementById("generate-btn").disabled = len < 5 || len > 400 || generating;
+
+  // Hide preview if input changed
+  document.getElementById("preview-box").classList.remove("visible");
+}
+
+function setIdea(el) {
+  document.getElementById("idea-input").value = el.textContent;
+  onIdeaInput();
+  showToast("Example loaded — hit Generate!");
+}
+
+async function previewPrompt() {
+  const idea = document.getElementById("idea-input").value.trim();
+  if (!idea) return;
+
+  try {
+    const res = await fetch(`${API}/preview?idea=${encodeURIComponent(idea)}`);
+    const data = await res.json();
+
+    if (!res.ok) {
+      showToast(data.detail || "Validation failed");
+      return;
+    }
+
+    document.getElementById("preview-text").textContent = data.branded_prompt;
+    document.getElementById("preview-box").classList.add("visible");
+  } catch (e) {
+    showToast("Could not load preview");
+  }
+}
+
+async function generate() {
+  if (generating) return;
+
+  const idea = document.getElementById("idea-input").value.trim();
+  if (!idea) return;
+
+  generating = true;
+  document.getElementById("generate-btn").disabled = true;
+  document.getElementById("status-error").style.display = "none";
+  document.getElementById("status-loading").style.display = "flex";
+
+  const statusText = document.getElementById("status-text");
+  const messages = [
+    "Submitting to Google Veo...",
+    "Injecting Prudential brand context...",
+    "Generating your branded reel... (this takes ~2–4 min)",
+    "Still generating — Veo is crafting your video...",
+    "Almost there..."
+  ];
+  let msgIdx = 0;
+  const interval = setInterval(() => {
+    if (++msgIdx < messages.length) statusText.textContent = messages[msgIdx];
+  }, 30000);
+
+  try {
+    const res = await fetch(`${API}/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idea }),
+    });
+
+    const data = await res.json();
+    clearInterval(interval);
+
+    if (!res.ok) {
+      showError(data.detail || "Generation failed.");
+      return;
+    }
+
+    // Show output
+    const video = document.getElementById("output-video");
+    video.src = data.video_url;
+    video.load();
+
+    document.getElementById("download-link").href = data.video_url;
+    document.getElementById("output-meta").innerHTML = `
+      <strong>Duration:</strong> ${data.duration}s &nbsp;·&nbsp;
+      <strong>Format:</strong> 9:16 portrait &nbsp;·&nbsp;
+      <strong>Model:</strong> Google Veo 2.0
+    `;
+
+    document.getElementById("output-card").classList.add("visible");
+    showToast("Reel generated!");
+
+  } catch (e) {
+    clearInterval(interval);
+    showError("Network error — is the server running?");
+  } finally {
+    generating = false;
+    document.getElementById("status-loading").style.display = "none";
+    document.getElementById("generate-btn").disabled = false;
+  }
+}
+
+function showError(msg) {
+  const el = document.getElementById("status-error");
+  el.textContent = msg;
+  el.style.display = "block";
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2800);
+}
+</script>
+</body>
+</html>

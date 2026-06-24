@@ -51,6 +51,9 @@ app.add_middleware(
 # Serve frontend static files
 app.mount("/static", StaticFiles(directory="src/ui"), name="static")
 
+# Serve sample videos
+app.mount("/sample", StaticFiles(directory="src/video/sample"), name="sample")
+
 # Ensure output folder exists on startup
 os.makedirs("outputs", exist_ok=True)
 

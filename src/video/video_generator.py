@@ -63,7 +63,7 @@ def generate_video(prompt_data: dict, output_path: str = "outputs/output.mp4") -
 
     try:
         operation = client.models.generate_videos(
-            model="veo-2.0-generate-001",       # Stable production model
+            model="gemini-1.5-flash",              # Free tier model
             prompt=prompt_data["prompt"],
             config=types.GenerateVideosConfig(
                 aspect_ratio=prompt_data["aspect_ratio"],   # "9:16"

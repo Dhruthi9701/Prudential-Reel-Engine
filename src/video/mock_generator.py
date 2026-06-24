@@ -53,10 +53,25 @@ def generate_mock_video(prompt_data: dict, output_path: str = "outputs/mock_outp
         shutil.copy(SAMPLE_VIDEO_PATH, output_path)
         logger.info("[MOCK] Copied sample video to: %s", output_path)
     else:
-        # Create a minimal valid placeholder file
-        with open(output_path, "wb") as f:
-            f.write(b"MOCK_VIDEO_PLACEHOLDER")
-        logger.warning("[MOCK] Sample video not found — created placeholder at: %s", output_path)
+        # Create a simple valid MP4 file using ffmpeg
+        try:
+            import subprocess
+            cmd = [
+                "ffmpeg", "-f", "lavfi", "-i", "testsrc2=duration=8:size=720x1280:rate=30",
+                "-c:v", "libx264", "-preset", "ultrafast", "-y", output_path
+            ]
+            subprocess.run(cmd, capture_output=True, check=True)
+            logger.info("[MOCK] Generated test video: %s", output_path)
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            # Fallback: create minimal valid MP4 header
+            mp4_header = bytes([
+                0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
+                0x00, 0x00, 0x02, 0x00, 0x69, 0x73, 0x6f, 0x6d, 0x69, 0x73, 0x6f, 0x32,
+                0x61, 0x76, 0x63, 0x31, 0x6d, 0x70, 0x34, 0x31
+            ])
+            with open(output_path, "wb") as f:
+                f.write(mp4_header)
+            logger.warning("[MOCK] Created minimal MP4 header at: %s", output_path)
 
     return output_path
 

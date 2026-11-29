@@ -5,11 +5,31 @@
 # Architecture:
 #   User idea → validate_idea() → build_video_prompt() → dict → video_generator.py
 
+import re
+
 from src.brand.brand_config import (
     PRUDENTIAL_BRAND,
     get_tone_string,
     get_visual_style_string,
     get_avoid_string,
+)
+
+_BLOCKED_TERMS = (
+    "violence",
+    "violent",
+    "weapon",
+    "weapons",
+    "blood",
+    "bloodshed",
+    "gore",
+    "nsfw",
+    "explicit",
+    "hate",
+    "hateful",
+)
+_BLOCKED_PATTERN = re.compile(
+    r"\b(" + "|".join(re.escape(term) for term in _BLOCKED_TERMS) + r")\b",
+    re.IGNORECASE,
 )
 
 
@@ -73,7 +93,7 @@ def validate_idea(user_idea: str) -> tuple[bool, str]:
         (True, "") if valid
         (False, error_message) if invalid
     """
-    if not user_idea or not user_idea.strip():
+    if not isinstance(user_idea, str) or not user_idea.strip():
         return False, "Please enter a marketing idea."
 
     stripped = user_idea.strip()
@@ -84,12 +104,9 @@ def validate_idea(user_idea: str) -> tuple[bool, str]:
     if len(stripped) > 400:
         return False, f"Idea too long ({len(stripped)} chars) — keep it under 400 characters."
 
-    # Block obviously off-brand content
-    blocklist = ["violence", "weapon", "blood", "nsfw", "explicit", "hate"]
-    lower = stripped.lower()
-    for word in blocklist:
-        if word in lower:
-            return False, f"That idea doesn't align with Prudential's brand guidelines."
+    # Block obviously off-brand content using word-boundary matching
+    if _BLOCKED_PATTERN.search(stripped):
+        return False, "That idea doesn't align with Prudential's brand guidelines."
 
     return True, ""
 

@@ -1,0 +1,12 @@
+.git
+.github
+.pytest_cache
+__pycache__
+*.pyc
+.venv
+venv
+config/.env
+.env
+outputs/
+*.mp4
+*.log

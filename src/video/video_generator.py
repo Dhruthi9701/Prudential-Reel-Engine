@@ -4,7 +4,8 @@
 import logging
 import os
 import time
-import urllib.request
+
+import httpx
 
 from src.video.mock_generator import (
     MockVideoGenerationError,
@@ -27,6 +28,36 @@ class VideoGenerationError(Exception):
 
 def _get_provider() -> str:
     return os.getenv("VIDEO_PROVIDER", "runway").strip().lower()
+
+
+def _download_with_retry(url: str, output_path: str, max_attempts: int = 3) -> None:
+    """Streams a remote video to `output_path` atomically with exponential backoff."""
+    tmp_path = f"{output_path}.part"
+    last_exc: Exception | None = None
+
+    for attempt in range(1, max_attempts + 1):
+        try:
+            with httpx.Client(timeout=httpx.Timeout(60.0, connect=10.0), follow_redirects=True) as client:
+                with client.stream("GET", url) as resp:
+                    resp.raise_for_status()
+                    with open(tmp_path, "wb") as f:
+                        for chunk in resp.iter_bytes(chunk_size=65536):
+                            f.write(chunk)
+            os.replace(tmp_path, output_path)
+            return
+        except (httpx.HTTPError, OSError) as exc:
+            last_exc = exc
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+            if attempt < max_attempts:
+                backoff = 2 ** (attempt - 1)
+                logger.warning("Download attempt %d/%d failed (%s); retrying in %ds...", attempt, max_attempts, exc, backoff)
+                time.sleep(backoff)
+
+    raise VideoGenerationError(f"Failed to download generated video after {max_attempts} attempts: {last_exc}")
 
 
 def _generate_with_runway(prompt_data: dict, output_path: str, api_key: str) -> str:
@@ -57,7 +88,7 @@ def _generate_with_runway(prompt_data: dict, output_path: str, api_key: str) -> 
             status = client.tasks.retrieve(task_id)
             if status.status == "SUCCEEDED":
                 video_url = status.output[0]
-                urllib.request.urlretrieve(video_url, output_path)
+                _download_with_retry(video_url, output_path)
                 logger.info("Runway ML video saved to %s", output_path)
                 return output_path
             if status.status in ("FAILED", "CANCELLED"):

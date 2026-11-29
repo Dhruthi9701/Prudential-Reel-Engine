@@ -16,11 +16,15 @@ from config.settings import PROJECT_ROOT, settings
 from src.brand.brand_config import PRUDENTIAL_BRAND
 from src.jobs.job_manager import job_manager
 from src.middleware import RequestTracingMiddleware, SlidingWindowRateLimiter
+from src.observability import JsonLogFormatter, metrics
 from src.prompt.prompt_builder import build_video_prompt, get_prompt_preview, validate_idea
 from src.video.mock_generator import is_mock_mode
 from src.video.video_generator import VideoGenerationError, check_api_key, generate_video
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(name)s | %(message)s")
+if os.getenv("LOG_FORMAT", "").strip().lower() == "json":
+    for handler in logging.getLogger().handlers:
+        handler.setFormatter(JsonLogFormatter())
 logger = logging.getLogger(__name__)
 
 UI_DIR = PROJECT_ROOT / "src" / "ui"
@@ -41,7 +45,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 app.add_middleware(RequestTracingMiddleware)
@@ -149,6 +153,12 @@ def health():
     )
 
 
+@app.get("/metrics", tags=["System"])
+def get_metrics():
+    """Returns runtime request and job metrics."""
+    return metrics.snapshot()
+
+
 @app.get("/brand", tags=["Brand"])
 def get_brand():
     """Returns the full Prudential brand configuration as JSON."""
@@ -251,14 +261,50 @@ def get_generation_job(job_id: str):
     )
 
 
+def _validate_output_filename(filename: str) -> Path:
+    if "/" in filename or "\\" in filename or ".." in filename or not filename.endswith(".mp4"):
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+    return OUTPUT_DIR / filename
+
+
+@app.get("/outputs", tags=["Media"])
+def list_outputs():
+    """Lists generated MP4 reels sorted newest-first."""
+    if not OUTPUT_DIR.is_dir():
+        return {"reels": []}
+    files = sorted(
+        (p for p in OUTPUT_DIR.glob("*.mp4") if p.is_file()),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    return {
+        "reels": [
+            {
+                "filename": p.name,
+                "video_url": f"/outputs/{p.name}",
+                "size_bytes": p.stat().st_size,
+                "created_at": p.stat().st_mtime,
+            }
+            for p in files
+        ]
+    }
+
+
 @app.get("/outputs/{filename}", tags=["Media"], include_in_schema=False)
 def serve_video(filename: str):
     """Serves a generated video file."""
-    if "/" in filename or "\\" in filename or ".." in filename:
-        raise HTTPException(status_code=400, detail="Invalid filename.")
-
-    path = OUTPUT_DIR / filename
+    path = _validate_output_filename(filename)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Video not found.")
 
     return FileResponse(str(path), media_type="video/mp4")
+
+
+@app.delete("/outputs/{filename}", tags=["Media"])
+def delete_video(filename: str):
+    """Deletes a generated video file."""
+    path = _validate_output_filename(filename)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Video not found.")
+    path.unlink()
+    return {"status": "deleted", "filename": filename}

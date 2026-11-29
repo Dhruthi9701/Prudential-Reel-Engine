@@ -66,6 +66,35 @@ class TestJobManager:
         assert final.status == "failed"
         assert "boom" in (final.error or "")
 
+    def test_sqlite_persistence_survives_new_manager_instance(self, tmp_path):
+        db_file = tmp_path / "jobs.db"
+        manager1 = JobManager(max_workers=1, db_path=db_file)
+
+        def fake_gen(prompt_data, output_path):
+            with open(output_path, "wb") as f:
+                f.write(b"mp4-data")
+            return output_path
+
+        job = manager1.submit(
+            idea="a family saving for education",
+            prompt_data={"prompt": "test", "duration": 8},
+            output_dir=tmp_path,
+            generator_fn=fake_gen,
+        )
+
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            current = manager1.get(job.job_id)
+            if current and current.status == "succeeded":
+                break
+            time.sleep(0.05)
+
+        manager2 = JobManager(max_workers=1, db_path=db_file)
+        loaded = manager2.get(job.job_id)
+        assert loaded is not None
+        assert loaded.status == "succeeded"
+        assert loaded.idea == "a family saving for education"
+
 
 class TestJobEndpoints:
     def test_post_and_poll_job(self, monkeypatch, tmp_path):

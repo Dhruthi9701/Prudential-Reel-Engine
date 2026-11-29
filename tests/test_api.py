@@ -76,3 +76,18 @@ class TestGenerateAndMediaEndpoints:
     def test_outputs_missing_file_returns_404(self):
         res = client.get("/outputs/nonexistent_reel_12345.mp4")
         assert res.status_code == 404
+
+    def test_list_and_delete_output_reel(self, monkeypatch, tmp_path):
+        monkeypatch.setattr("src.main.OUTPUT_DIR", tmp_path)
+        reel = tmp_path / "reel_test1234.mp4"
+        reel.write_bytes(b"mp4-bytes")
+
+        list_res = client.get("/outputs")
+        assert list_res.status_code == 200
+        filenames = [r["filename"] for r in list_res.json()["reels"]]
+        assert "reel_test1234.mp4" in filenames
+
+        del_res = client.delete("/outputs/reel_test1234.mp4")
+        assert del_res.status_code == 200
+        assert del_res.json()["status"] == "deleted"
+        assert not reel.exists()

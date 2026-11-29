@@ -565,17 +565,41 @@ async function generate() {
   }, 1500);
 
   try {
-    const res = await fetch(`${API}/generate`, {
+    const res = await fetch(`${API}/jobs`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idea }),
     });
 
-    const data = await res.json();
+    const job = await res.json();
+    if (!res.ok) {
+      clearInterval(interval);
+      showError(job.detail || "Failed to start generation.");
+      return;
+    }
+
+    let data = job;
+    const deadline = Date.now() + 330000;
+    while (data.status === "queued" || data.status === "running") {
+      if (Date.now() > deadline) {
+        clearInterval(interval);
+        showError("Video generation timed out. Please try again.");
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+      const pollRes = await fetch(`${API}/jobs/${encodeURIComponent(data.job_id)}`);
+      data = await pollRes.json();
+      if (!pollRes.ok) {
+        clearInterval(interval);
+        showError(data.detail || "Failed to check job status.");
+        return;
+      }
+    }
+
     clearInterval(interval);
 
-    if (!res.ok) {
-      showError(data.detail || "Generation failed.");
+    if (data.status === "failed") {
+      showError(data.error || "Video generation failed.");
       return;
     }
 

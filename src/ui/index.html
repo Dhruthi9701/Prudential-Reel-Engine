@@ -455,6 +455,18 @@
   </div>
 </main>
 
+<section style="max-width: 1400px; margin: 0 auto 48px; padding: 0 24px;">
+  <div class="card" id="gallery-card" style="padding: 28px 40px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h2 style="margin:0; font-size:20px;">Recent reels</h2>
+      <button class="btn-secondary" style="padding:8px 16px; font-size:13px;" onclick="loadGallery()">Refresh</button>
+    </div>
+    <div id="gallery-list" style="display:flex; flex-wrap:wrap; gap:12px; color:var(--gray); font-size:14px;">
+      Loading recent reels...
+    </div>
+  </div>
+</section>
+
 <div id="toast"></div>
 
 <script>
@@ -494,7 +506,61 @@ async function loadInitialState() {
   }
 }
 
-document.addEventListener("DOMContentLoaded", loadInitialState);
+document.addEventListener("DOMContentLoaded", () => {
+  loadInitialState();
+  loadGallery();
+});
+
+async function loadGallery() {
+  const list = document.getElementById("gallery-list");
+  try {
+    const res = await fetch(`${API}/outputs`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const reels = data.reels || [];
+    if (reels.length === 0) {
+      list.textContent = "No generated reels yet.";
+      return;
+    }
+    list.innerHTML = "";
+    reels.slice(0, 8).forEach((reel) => {
+      const item = document.createElement("div");
+      item.style.cssText = "display:flex; align-items:center; gap:8px; background:var(--light); padding:8px 12px; border-radius:8px;";
+
+      const playBtn = document.createElement("button");
+      playBtn.className = "btn-secondary";
+      playBtn.style.cssText = "padding:6px 12px; font-size:13px; background:white;";
+      playBtn.textContent = `▶ ${reel.filename}`;
+      playBtn.onclick = () => {
+        const video = document.getElementById("reel-video");
+        video.src = reel.video_url;
+        video.load();
+        document.getElementById("download-link").href = reel.video_url;
+        document.getElementById("output-card").classList.add("visible");
+        video.play().catch(() => {});
+      };
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "btn-secondary";
+      delBtn.style.cssText = "padding:6px 10px; font-size:12px; color:var(--red-dark);";
+      delBtn.textContent = "✕";
+      delBtn.title = "Delete reel";
+      delBtn.onclick = async () => {
+        const dRes = await fetch(`${API}/outputs/${encodeURIComponent(reel.filename)}`, { method: "DELETE" });
+        if (dRes.ok) {
+          showToast(`Deleted ${reel.filename}`);
+          loadGallery();
+        }
+      };
+
+      item.appendChild(playBtn);
+      item.appendChild(delBtn);
+      list.appendChild(item);
+    });
+  } catch (e) {
+    list.textContent = "Could not load recent reels.";
+  }
+}
 
 function onIdeaInput() {
   const val = document.getElementById("idea-input").value;
@@ -633,6 +699,7 @@ async function generate() {
       }, 400);
 
       showToast("Your branded reel is ready!");
+      loadGallery();
       document.getElementById("output-card").scrollIntoView({ behavior: "smooth" });
     }, 600);
 

@@ -72,11 +72,19 @@ Get a free Gemini API key at: https://aistudio.google.com/apikey
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/` | Frontend UI |
-| `GET` | `/health` | Health check + API key status |
+| `GET` | `/health` | Health check + API key & mock mode status |
 | `GET` | `/brand` | Full Prudential brand config as JSON |
 | `GET` | `/preview?idea=...` | Preview branded prompt (no API call) |
-| `POST` | `/generate` | Generate a branded video |
+| `POST` | `/jobs` | Enqueue an async video generation job (`202`) |
+| `GET` | `/jobs/{job_id}` | Poll async job status & `video_url` |
+| `POST` | `/generate` | Synchronous video generation endpoint |
 | `GET` | `/api/docs` | Interactive Swagger docs |
+
+**Docker:**
+```bash
+docker build -t prudential-reel-engine .
+docker run -p 8000:8000 --env-file config/.env prudential-reel-engine
+```
 
 **Generate example:**
 ```bash

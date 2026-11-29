@@ -10,6 +10,8 @@ from collections import defaultdict, deque
 from fastapi import HTTPException, Request
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from src.observability import metrics
+
 logger = logging.getLogger("prudential.http")
 
 
@@ -21,6 +23,7 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
         start = time.perf_counter()
         response = await call_next(request)
         elapsed_ms = (time.perf_counter() - start) * 1000
+        metrics.record_request(response.status_code, elapsed_ms)
         response.headers["X-Request-ID"] = request_id
         logger.info(
             "%s %s -> %d (%.1fms) [req=%s]",

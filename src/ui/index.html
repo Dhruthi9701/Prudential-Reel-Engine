@@ -331,6 +331,36 @@
     }
 
     #toast.show { opacity: 1; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .mode-badge {
+      margin-left: auto;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--light);
+      color: var(--gray);
+    }
+
+    .mode-badge.live {
+      background: #E8F8EE;
+      color: #16794C;
+    }
+
+    .mode-badge.warn {
+      background: #FFF0F0;
+      color: var(--red-dark);
+    }
   </style>
 </head>
 <body>
@@ -338,6 +368,7 @@
 <header>
   <div class="logo-mark">P</div>
   <h1>Reel Engine <span>by Prudential</span></h1>
+  <div id="mode-badge" class="mode-badge">Checking status...</div>
 </header>
 
 <main>
@@ -368,7 +399,7 @@
     </div>
 
     <div class="btn-row">
-      <button class="btn-secondary" onclick="previewPrompt()">Preview prompt</button>
+      <button class="btn-secondary" id="preview-btn" onclick="previewPrompt()" disabled>Preview prompt</button>
       <button class="btn-primary" id="generate-btn" onclick="generate()" disabled>Generate reel</button>
     </div>
 
@@ -395,7 +426,7 @@
         <div class="swatch" style="background:#1A1A1A"></div>
         <span>Dark — typography</span>
       </div>
-      <p style="font-size:12px;color:var(--gray);margin-top:10px;line-height:1.5">
+      <p id="brand-summary" style="font-size:12px;color:var(--gray);margin-top:10px;line-height:1.5">
         Tone: warm, trustworthy, empowering. Style: real people, aspirational lifestyle, 9:16 portrait.
       </p>
     </div>
@@ -407,34 +438,13 @@
     <p class="subtitle">Prudential-branded vertical video — ready to post.</p>
 
     <div class="video-wrapper">
-      <video 
-        id="sample-video" 
-        controls 
+      <video
+        id="reel-video"
+        controls
         preload="metadata"
         style="width: 100%; height: 100%; object-fit: cover; border-radius: 12px;"
-        poster="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNzIwIiBoZWlnaHQ9IjEyODAiIHZpZXdCb3g9IjAgMCA3MjAgMTI4MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjcyMCIgaGVpZ2h0PSIxMjgwIiBmaWxsPSIjRUQxQzI0Ii8+Cjx0ZXh0IHg9IjM2MCIgeT0iNjAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSJ3aGl0ZSIgZm9udC1zaXplPSI0OCIgZm9udC1mYW1pbHk9IkFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iYm9sZCI+UHJ1ZGVudGlhbDwvdGV4dD4KPHR4dCB4PSIzNjAiIHk9IjY4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0id2hpdGUiIGZvbnQtc2l6ZT0iMjQiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiI+U2FtcGxlIFZpZGVvPC90ZXh0Pgo8L3N2Zz4K">
-        <source src="/sample/Sample.mp4" type="video/mp4">
-        <p style="color: #666; text-align: center; padding: 40px;">
-          Your browser doesn't support video playback. 
-          <a href="/sample/Sample.mp4" style="color: #ED1C24;">Download video</a>
-        </p>
+        poster="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNzIwIiBoZWlnaHQ9IjEyODAiIHZpZXdCb3g9IjAgMCA3MjAgMTI4MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjcyMCIgaGVpZ2h0PSIxMjgwIiBmaWxsPSIjRUQxQzI0Ii8+Cjx0ZXh0IHg9IjM2MCIgeT0iNjAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSJ3aGl0ZSIgZm9udC1zaXplPSI0OCIgZm9udC1mYW1pbHk9IkFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iYm9sZCI+UHJ1ZGVudGlhbDwvdGV4dD4KPHR4dCB4PSIzNjAiIHk9IjY4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0id2hpdGUiIGZvbnQtc2l6ZT0iMjQiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiI+UmVhZHk8L3R4dD4KPC9zdmc+Cg==">
       </video>
-      
-      <!-- Sample indicator overlay -->
-      <div style="
-        position: absolute;
-        top: 16px;
-        left: 16px;
-        background: rgba(0,0,0,0.8);
-        color: white;
-        padding: 6px 12px;
-        border-radius: 16px;
-        font-size: 12px;
-        font-weight: 600;
-        z-index: 10;
-      ">
-        📹 SAMPLE VIDEO
-      </div>
     </div>
 
     <div class="meta" id="output-meta"></div>
@@ -451,6 +461,40 @@
 const API = "";   // same origin — no prefix needed
 
 let generating = false;
+let engineStatus = { mock_mode: false, provider: "runway", api_key_set: false };
+
+async function loadInitialState() {
+  try {
+    const [healthRes, brandRes] = await Promise.all([
+      fetch(`${API}/health`),
+      fetch(`${API}/brand`),
+    ]);
+    if (healthRes.ok) {
+      engineStatus = await healthRes.json();
+      const badge = document.getElementById("mode-badge");
+      if (engineStatus.mock_mode) {
+        badge.textContent = "Mock Mode (Local Demo)";
+      } else if (engineStatus.api_key_set) {
+        badge.textContent = `Live · ${engineStatus.provider.toUpperCase()}`;
+        badge.classList.add("live");
+      } else {
+        badge.textContent = `${engineStatus.provider.toUpperCase()} Key Missing`;
+        badge.classList.add("warn");
+      }
+    }
+    if (brandRes.ok) {
+      const brand = await brandRes.json();
+      const summary = document.getElementById("brand-summary");
+      if (summary && brand.tone && brand.video_format) {
+        summary.textContent = `Tone: ${brand.tone.slice(0, 3).join(", ")}. Format: ${brand.video_format.aspect_ratio} (${brand.video_format.resolution}).`;
+      }
+    }
+  } catch (e) {
+    console.warn("Could not fetch initial status:", e);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", loadInitialState);
 
 function onIdeaInput() {
   const val = document.getElementById("idea-input").value;
@@ -461,8 +505,10 @@ function onIdeaInput() {
   cc.textContent = `${val.length} / 400`;
   cc.classList.toggle("warn", val.length > 350);
 
-  // Enable/disable generate button
-  document.getElementById("generate-btn").disabled = len < 5 || len > 400 || generating;
+  // Enable/disable generate and preview buttons
+  const invalid = len < 5 || len > 400 || generating;
+  document.getElementById("generate-btn").disabled = invalid;
+  document.getElementById("preview-btn").disabled = invalid;
 
   // Hide preview if input changed
   document.getElementById("preview-box").classList.remove("visible");
@@ -538,36 +584,33 @@ async function generate() {
 
     // Show output after popup
     setTimeout(() => {
-      // Update video source (currently shows sample)
-      const video = document.getElementById("sample-video");
-      
-      // Set download link  
-      document.getElementById("download-link").href = "/sample/Sample.mp4";
-      
-      // Update metadata
+      const video = document.getElementById("reel-video");
+      video.src = data.video_url;
+      video.load();
+
+      document.getElementById("download-link").href = data.video_url;
+
+      const modelLabel = engineStatus.mock_mode
+        ? "Mock Demo"
+        : engineStatus.provider.toUpperCase();
+
       document.getElementById("output-meta").innerHTML = `
-        <strong>Duration:</strong> ${data.duration || "~10"}s &nbsp;·&nbsp;
+        <strong>Duration:</strong> ${data.duration || 8}s &nbsp;·&nbsp;
         <strong>Format:</strong> 9:16 portrait &nbsp;·&nbsp;
-        <strong>Model:</strong> Prudential Sample Engine &nbsp;·&nbsp;
-        <strong>Note:</strong> <em>This is a sample video for demo purposes</em>
+        <strong>Engine:</strong> ${modelLabel}
       `;
 
-      // Show output card
       document.getElementById("output-card").classList.add("visible");
-      
-      // Auto-play the video
+
       setTimeout(() => {
-        video.play().catch(e => {
-          console.log('Autoplay blocked, user needs to click play');
+        video.play().catch(() => {
+          console.log("Autoplay blocked, user needs to click play");
         });
-      }, 500);
-      
-      // Show success toast
-      showToast("🎉 Sample video is now playing!");
-      
-      // Scroll to video smoothly
-      document.getElementById("output-card").scrollIntoView({ behavior: 'smooth' });
-    }, 1000);
+      }, 400);
+
+      showToast("Your branded reel is ready!");
+      document.getElementById("output-card").scrollIntoView({ behavior: "smooth" });
+    }, 600);
 
   } catch (e) {
     clearInterval(interval);
@@ -575,7 +618,7 @@ async function generate() {
   } finally {
     generating = false;
     document.getElementById("status-loading").style.display = "none";
-    document.getElementById("generate-btn").disabled = false;
+    onIdeaInput();
   }
 }
 
@@ -612,22 +655,24 @@ function showSuccessPopup(title, message) {
     <div style="width: 64px; height: 64px; background: #ED1C24; border-radius: 50%; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center;">
       <span style="color: white; font-size: 28px;">✓</span>
     </div>
-    <h2 style="color: #1A1A1A; font-size: 20px; margin-bottom: 8px;">${title}</h2>
-    <p style="color: #666; font-size: 14px; line-height: 1.5; margin-bottom: 24px;">${message}</p>
+    <h2 class="popup-title" style="color: #1A1A1A; font-size: 20px; margin-bottom: 8px;"></h2>
+    <p class="popup-message" style="color: #666; font-size: 14px; line-height: 1.5; margin-bottom: 24px;"></p>
     <button onclick="this.closest('.popup-overlay').remove()" style="
-      background: #ED1C24; 
-      color: white; 
-      border: none; 
-      padding: 12px 24px; 
-      border-radius: 8px; 
-      font-weight: 600; 
+      background: #ED1C24;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-weight: 600;
       cursor: pointer;
       font-size: 14px;
     ">Close</button>
   `;
+  popup.querySelector(".popup-title").textContent = title;
+  popup.querySelector(".popup-message").textContent = message;
 
   overlay.appendChild(popup);
-  overlay.className = 'popup-overlay';
+  overlay.className = "popup-overlay";
   document.body.appendChild(overlay);
 
   // Auto-remove after 3 seconds
@@ -636,20 +681,6 @@ function showSuccessPopup(title, message) {
       overlay.remove();
     }
   }, 3000);
-
-  // Add CSS animations
-  const style = document.createElement('style');
-  style.textContent = `
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-    @keyframes slideUp {
-      from { transform: translateY(20px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-  `;
-  document.head.appendChild(style);
 }
 
 function showError(msg) {

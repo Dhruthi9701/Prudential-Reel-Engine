@@ -6,14 +6,16 @@ import os
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from config.settings import PROJECT_ROOT, settings
 from src.brand.brand_config import PRUDENTIAL_BRAND
+from src.jobs.job_manager import job_manager
+from src.middleware import RequestTracingMiddleware, SlidingWindowRateLimiter
 from src.prompt.prompt_builder import build_video_prompt, get_prompt_preview, validate_idea
 from src.video.mock_generator import is_mock_mode
 from src.video.video_generator import VideoGenerationError, check_api_key, generate_video
@@ -42,6 +44,21 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+app.add_middleware(RequestTracingMiddleware)
+
+rate_limiter = SlidingWindowRateLimiter(
+    max_requests=int(os.getenv("RATE_LIMIT_PER_MINUTE", "20")),
+    window_seconds=60,
+)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "An unexpected internal error occurred."},
+    )
 
 if UI_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=str(UI_DIR)), name="static")
@@ -100,6 +117,15 @@ class HealthResponse(BaseModel):
     provider: str
 
 
+class JobResponse(BaseModel):
+    job_id: str
+    status: str
+    video_url: str | None = None
+    prompt_used: str | None = None
+    duration: int | None = None
+    error: str | None = None
+
+
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @app.get("/", include_in_schema=False)
@@ -145,10 +171,13 @@ def preview_prompt(idea: str = Query(..., description="Your raw marketing idea")
 
 
 @app.post("/generate", response_model=GenerateResponse, tags=["Generate"])
-def generate_reel(request: GenerateRequest):
+def generate_reel(request: GenerateRequest, http_request: Request):
     """
-    Core endpoint — takes a marketing idea and returns a Prudential-branded video.
+    Synchronous endpoint — takes a marketing idea and returns a Prudential-branded video.
     """
+    client_ip = http_request.client.host if http_request.client else "unknown"
+    rate_limiter.check(client_ip)
+
     is_valid, error = validate_idea(request.idea)
     if not is_valid:
         raise HTTPException(status_code=400, detail=error)
@@ -173,6 +202,52 @@ def generate_reel(request: GenerateRequest):
         prompt_used=prompt_data["prompt"],
         duration=prompt_data["duration"],
         status="success",
+    )
+
+
+@app.post("/jobs", response_model=JobResponse, status_code=202, tags=["Generate"])
+def create_generation_job(request: GenerateRequest, http_request: Request):
+    """
+    Asynchronous endpoint — enqueues a video generation job and returns a job_id for polling.
+    """
+    client_ip = http_request.client.host if http_request.client else "unknown"
+    rate_limiter.check(client_ip)
+
+    is_valid, error = validate_idea(request.idea)
+    if not is_valid:
+        raise HTTPException(status_code=400, detail=error)
+
+    prompt_data = build_video_prompt(request.idea)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    record = job_manager.submit(
+        idea=request.idea,
+        prompt_data=prompt_data,
+        output_dir=OUTPUT_DIR,
+        generator_fn=generate_video,
+        on_complete=lambda: _cleanup_old_outputs(OUTPUT_DIR, settings.max_output_files),
+    )
+    return JobResponse(
+        job_id=record.job_id,
+        status=record.status,
+        prompt_used=record.prompt_used,
+        duration=record.duration,
+    )
+
+
+@app.get("/jobs/{job_id}", response_model=JobResponse, tags=["Generate"])
+def get_generation_job(job_id: str):
+    """Polls the status and result of an asynchronous video generation job."""
+    record = job_manager.get(job_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    return JobResponse(
+        job_id=record.job_id,
+        status=record.status,
+        video_url=record.video_url,
+        prompt_used=record.prompt_used,
+        duration=record.duration,
+        error=record.error,
     )
 
 

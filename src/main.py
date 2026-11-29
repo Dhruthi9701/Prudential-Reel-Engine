@@ -1,35 +1,30 @@
 # src/main.py
 # FastAPI backend for Prudential Reel Engine
-#
-# Endpoints:
-#   GET  /           → serves the frontend UI
-#   GET  /health     → health check (used for uptime monitoring)
-#   GET  /brand      → returns full Prudential brand config as JSON
-#   GET  /preview    → returns the branded prompt for a given idea (no API call)
-#   POST /generate   → takes an idea, calls Veo, returns video URL
-#   GET  /outputs/{filename} → serves generated video files
-#
-# Run with:  python scripts/run.py   (or uvicorn src.main:app --reload)
 
+import logging
 import os
 import uuid
-import logging
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
+from config.settings import PROJECT_ROOT, settings
 from src.brand.brand_config import PRUDENTIAL_BRAND
-from src.prompt.prompt_builder import build_video_prompt, validate_idea, get_prompt_preview
-from src.video.video_generator import generate_video, VideoGenerationError, check_api_key
+from src.prompt.prompt_builder import build_video_prompt, get_prompt_preview, validate_idea
+from src.video.mock_generator import is_mock_mode
+from src.video.video_generator import VideoGenerationError, check_api_key, generate_video
 
-# ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(name)s | %(message)s")
 logger = logging.getLogger(__name__)
 
-# ── App setup ─────────────────────────────────────────────────────────────────
+UI_DIR = PROJECT_ROOT / "src" / "ui"
+SAMPLE_DIR = PROJECT_ROOT / "src" / "video" / "sample"
+OUTPUT_DIR = Path(settings.output_dir)
+
 app = FastAPI(
     title="Prudential Reel Engine",
     description=(
@@ -43,19 +38,34 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
+    allow_origins=settings.cors_origins,
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
-# Serve frontend static files
-app.mount("/static", StaticFiles(directory="src/ui"), name="static")
+if UI_DIR.is_dir():
+    app.mount("/static", StaticFiles(directory=str(UI_DIR)), name="static")
 
-# Serve sample videos
-app.mount("/sample", StaticFiles(directory="src/video/sample"), name="sample")
+if SAMPLE_DIR.is_dir():
+    app.mount("/sample", StaticFiles(directory=str(SAMPLE_DIR)), name="sample")
 
-# Ensure output folder exists on startup
-os.makedirs("outputs", exist_ok=True)
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _cleanup_old_outputs(output_dir: Path, max_files: int) -> None:
+    """Removes oldest generated MP4 files if count exceeds `max_files`."""
+    if max_files <= 0 or not output_dir.is_dir():
+        return
+    files = sorted(
+        (p for p in output_dir.glob("reel_*.mp4") if p.is_file()),
+        key=lambda p: p.stat().st_mtime,
+    )
+    excess = len(files) - max_files
+    for old_file in files[: max(0, excess)]:
+        try:
+            old_file.unlink()
+        except OSError as exc:
+            logger.warning("Could not remove old output %s: %s", old_file, exc)
 
 
 # ── Request / Response models ─────────────────────────────────────────────────
@@ -63,28 +73,31 @@ os.makedirs("outputs", exist_ok=True)
 class GenerateRequest(BaseModel):
     idea: str
 
-    class Config:
-        json_schema_extra = {
+    model_config = {
+        "json_schema_extra": {
             "example": {"idea": "a family planning for their children's future"}
         }
+    }
 
 
 class GenerateResponse(BaseModel):
-    video_url:   str
+    video_url: str
     prompt_used: str
-    duration:    int
-    status:      str
+    duration: int
+    status: str
 
 
 class PreviewResponse(BaseModel):
-    idea:         str
+    idea: str
     branded_prompt: str
 
 
 class HealthResponse(BaseModel):
-    status:      str
-    service:     str
+    status: str
+    service: str
     api_key_set: bool
+    mock_mode: bool
+    provider: str
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────
@@ -92,16 +105,21 @@ class HealthResponse(BaseModel):
 @app.get("/", include_in_schema=False)
 def serve_ui():
     """Serves the main frontend UI."""
-    return FileResponse("src/ui/index.html")
+    index_path = UI_DIR / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(status_code=404, detail="Frontend UI not found.")
+    return FileResponse(str(index_path))
 
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
 def health():
-    """Health check — confirms the service is running and whether the API key is set."""
+    """Health check — confirms the service is running and reports provider/key status."""
     return HealthResponse(
         status="ok",
         service="Prudential Reel Engine",
         api_key_set=check_api_key(),
+        mock_mode=is_mock_mode(),
+        provider=os.getenv("VIDEO_PROVIDER", settings.video_provider).lower(),
     )
 
 
@@ -114,8 +132,7 @@ def get_brand():
 @app.get("/preview", response_model=PreviewResponse, tags=["Generate"])
 def preview_prompt(idea: str = Query(..., description="Your raw marketing idea")):
     """
-    Returns the branded prompt that would be sent to Veo — without making an API call.
-    Useful for testing or showing users what the brand injection does.
+    Returns the branded prompt that would be sent to the video AI — without making an API call.
     """
     is_valid, error = validate_idea(idea)
     if not is_valid:
@@ -131,34 +148,28 @@ def preview_prompt(idea: str = Query(..., description="Your raw marketing idea")
 def generate_reel(request: GenerateRequest):
     """
     Core endpoint — takes a marketing idea and returns a Prudential-branded video.
-
-    Flow:
-      1. Validate idea
-      2. Inject Prudential brand context → full Veo prompt
-      3. Call Google Veo via Gemini API
-      4. Save video to /outputs/
-      5. Return video URL + metadata
     """
-    # 1. Validate
     is_valid, error = validate_idea(request.idea)
     if not is_valid:
         raise HTTPException(status_code=400, detail=error)
 
-    # 2. Build branded prompt
     prompt_data = build_video_prompt(request.idea)
     logger.info("Generating reel for idea: %s", request.idea[:80])
 
-    # 3. Generate video
-    filename = f"outputs/reel_{uuid.uuid4().hex[:8]}.mp4"
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    filename = f"reel_{uuid.uuid4().hex[:8]}.mp4"
+    output_path = OUTPUT_DIR / filename
+
     try:
-        saved_path = generate_video(prompt_data, output_path=filename)
+        saved_path = generate_video(prompt_data, output_path=str(output_path))
     except VideoGenerationError as exc:
         logger.error("Video generation failed: %s", exc)
         raise HTTPException(status_code=500, detail=str(exc))
 
-    # 4. Return response
+    _cleanup_old_outputs(OUTPUT_DIR, settings.max_output_files)
+
     return GenerateResponse(
-        video_url=f"/{saved_path}",
+        video_url=f"/outputs/{os.path.basename(saved_path)}",
         prompt_used=prompt_data["prompt"],
         duration=prompt_data["duration"],
         status="success",
@@ -168,12 +179,11 @@ def generate_reel(request: GenerateRequest):
 @app.get("/outputs/{filename}", tags=["Media"], include_in_schema=False)
 def serve_video(filename: str):
     """Serves a generated video file."""
-    # Sanitize filename — no path traversal
     if "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Invalid filename.")
 
-    path = f"outputs/{filename}"
-    if not os.path.exists(path):
+    path = OUTPUT_DIR / filename
+    if not path.is_file():
         raise HTTPException(status_code=404, detail="Video not found.")
 
-    return FileResponse(path, media_type="video/mp4")
+    return FileResponse(str(path), media_type="video/mp4")

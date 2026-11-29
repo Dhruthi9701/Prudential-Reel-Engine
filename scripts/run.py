@@ -18,17 +18,19 @@ load_dotenv(os.path.join(ROOT, "config", ".env"))
 
 import uvicorn
 
+from config.settings import settings
+
 if __name__ == "__main__":
     print("=" * 55)
     print("  Prudential Reel Engine — starting server")
-    print("  http://localhost:8000")
-    print("  API docs: http://localhost:8000/api/docs")
+    print(f"  http://{settings.host}:{settings.port}")
+    print(f"  API docs: http://{settings.host}:{settings.port}/api/docs")
     print("=" * 55)
 
     uvicorn.run(
         "src.main:app",
-        host="localhost",
-        port=8000,
-        reload=True,
+        host=settings.host,
+        port=settings.port,
+        reload=settings.reload,
         log_level="info",
     )
